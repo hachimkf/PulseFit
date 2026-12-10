@@ -7,8 +7,8 @@ plugins {
 }
 
 // ── Release version: bump BOTH before every GitHub release (tools/release.sh reads them). ──
-val appVersionCode = 5
-val appVersionName = "1.4.0"
+val appVersionCode = 6
+val appVersionName = "1.4.1"
 
 /** GitHub repo whose Releases the in-app updater checks ("owner/name"). */
 val updateRepo = "hachimkf/PulseFit"

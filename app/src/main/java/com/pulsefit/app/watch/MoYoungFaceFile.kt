@@ -138,6 +138,20 @@ object MoYoungFaceFile {
         background: IntArray, thumbnail: IntArray,
         hour: Hand, minute: Hand, second: Hand?,
         cap: Sprite? = null, day: DayDigits? = null, weekday: Weekday? = null,
+    ): ByteArray = buildAnalogUnchecked(background, thumbnail, hour, minute, second, cap, day, weekday)
+        .also { synchronized(untested) { untested.add(System.identityHashCode(it)) } }
+
+    /**
+     * Files with hands have never been verified on a real watch, and one sent a TECNO Watch Neo into a reboot
+     * loop (1.4.0). [MoYoungFaceUpload.installFaceFile] refuses them until the format is checked against a store face.
+     */
+    private val untested = mutableSetOf<Int>()
+    fun isUntested(file: ByteArray): Boolean = synchronized(untested) { System.identityHashCode(file) in untested }
+
+    private fun buildAnalogUnchecked(
+        background: IntArray, thumbnail: IntArray,
+        hour: Hand, minute: Hand, second: Hand?,
+        cap: Sprite?, day: DayDigits?, weekday: Weekday?,
     ): ByteArray {
         require(background.size == SIZE * SIZE && thumbnail.size == THUMB * THUMB)
         val fonts = listOfNotNull(day?.font)

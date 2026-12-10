@@ -98,6 +98,7 @@ object WatchManager {
 
     private lateinit var appContext: Context
     private lateinit var prefs: SharedPreferences
+    private const val KEY_RESCUE_DONE = "rescue_141_done"
     private val main = Handler(Looper.getMainLooper())
 
     private val _state = MutableStateFlow(WatchState())
@@ -407,6 +408,15 @@ object WatchManager {
 
             g.getService(SVC_MOYOUNG)?.let { svc ->
                 moChunk = 20
+                // 1.4.1 rescue: an untested analog face file (Jieli id 8) made the watch reboot while loading it.
+                // As early as possible on every connect until the watch reports a built-in face, switch to
+                // built-in face 2 and delete face 8 (deleteJieliWatchFace: B4 13 <count> <id LE32>).
+                if (!prefs.getBoolean(KEY_RESCUE_DONE, false)) {
+                    android.util.Log.w("PulseFitBle", "rescue: switching to built-in face and deleting face 8")
+                    sendMoYoung(com.pulsefit.app.watch.MoYoung.CMD_DISPLAY_FACE, byteArrayOf(2))
+                    sendMoYoung(0xB4, byteArrayOf(0x13, 1, 8, 0, 0, 0))
+                    main.postDelayed({ sendMoYoung(com.pulsefit.app.watch.MoYoung.CMD_DISPLAY_FACE, byteArrayOf(2)) }, 800)
+                }
                 // Bigger packets, as the CRP SDK does; the chunk size follows the negotiated MTU.
                 enqueue { g.requestMtu(512) }
                 svc.getCharacteristic(CHR_MOYOUNG_REPLY)?.let { enableNotify(g, it) }
@@ -567,6 +577,10 @@ object WatchManager {
                     (data[4].toInt() and 0xFF) == com.pulsefit.app.watch.MoYoung.CMD_QUERY_FACE
                 ) {
                     _state.update { it.copy(faceSlot = data[5].toInt() and 0xFF) }
+                    if ((data[5].toInt() and 0xFF) in 2..5 && !prefs.getBoolean(KEY_RESCUE_DONE, false)) {
+                        prefs.edit().putBoolean(KEY_RESCUE_DONE, true).apply()
+                        android.util.Log.w("PulseFitBle", "rescue: watch is on built-in face ${data[5].toInt() and 0xFF}, done")
+                    }
                 }
                 com.pulsefit.app.watch.MoYoungLive.onReply(data)
                 com.pulsefit.app.watch.MoYoungFeatures.onReply(data)

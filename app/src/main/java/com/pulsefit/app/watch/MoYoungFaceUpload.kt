@@ -268,6 +268,11 @@ object MoYoungFaceUpload {
      */
     suspend fun installFaceFile(file: ByteArray): Boolean {
         if (!WatchManager.state.value.moYoung) { _status.value = Status.Failed("Watch not connected"); return false }
+        if (MoYoungFaceFile.isUntested(file)) {
+            _status.value = Status.Failed("Analog faces are paused: they made the watch restart. Digital faces still work.")
+            Log.w(TAG, "refused untested analog face file")
+            return false
+        }
         _status.value = Status.Sending(0)
         WatchManager.sendMoYoung(CMD_PACKAGE_LENGTH, byteArrayOf(1)) // as the SDK does before a Jieli face
         delay(300)
